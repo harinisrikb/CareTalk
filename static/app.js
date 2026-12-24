@@ -78,6 +78,7 @@ function updateControls() {
     ui.start.disabled = busy || active;
     ui.input.disabled = !active || busy;
     ui.send.disabled = !active || busy;
+
     ui.mic.disabled =
         !active || busy || speaking || !Recognition;
 
@@ -156,6 +157,7 @@ function stopSpeaking() {
     }
 
     ui.portrait.classList.remove("speaking");
+
     ui.resident.textContent =
         active ? "Listening" : "Ready";
 
@@ -167,6 +169,7 @@ function speak(text) {
         return;
     }
 
+    stopListening();
     stopSpeaking();
 
     const generation = speechGeneration;
@@ -206,6 +209,7 @@ function speak(text) {
 
         ui.portrait.classList.add("speaking");
         ui.resident.textContent = "Speaking";
+
         setStatus("Margaret is speaking");
     };
 
@@ -213,6 +217,7 @@ function speak(text) {
         if (generation !== speechGeneration) return;
 
         speaking = false;
+
         ui.portrait.classList.remove("speaking");
 
         if (active) {
@@ -322,6 +327,7 @@ async function sendMessage(message) {
             stopSpeaking();
 
             ui.safety.hidden = false;
+
             ui.safetyMessage.textContent =
                 result.reply;
 
@@ -356,6 +362,7 @@ async function sendMessage(message) {
 
         } else {
             ui.resident.textContent = "Listening";
+
             setStatus("Your turn to speak");
 
             speak(result.reply);
@@ -363,6 +370,7 @@ async function sendMessage(message) {
 
     } catch (error) {
         addMessage("System", error.message);
+
         setStatus("Connection issue", "#a44747");
 
         ui.input.value = message;
@@ -386,6 +394,7 @@ function stopListening() {
     listening = false;
 
     if (current) {
+        current.onstart = null;
         current.onresult = null;
         current.onend = null;
         current.onerror = null;
@@ -396,12 +405,16 @@ function stopListening() {
     }
 
     ui.mic.classList.remove("listening");
+
     ui.micStatus.textContent = "Tap to speak";
+
     ui.mic.setAttribute(
         "aria-label",
         "Start microphone"
     );
 }
+
+// IMPROVED SPEECH RECOGNITION
 
 function startListening() {
     if (!active || busy || speaking) return;
@@ -411,23 +424,40 @@ function startListening() {
             "Voice input is unavailable. Please type.",
             "#b28b46"
         );
+
         return;
     }
 
-    if (listening && recognition) {
-        recognition.stop();
+    // Tap the microphone again to stop listening.
+
+    if (recognition) {
+        try {
+            recognition.stop();
+
+            ui.micStatus.textContent =
+                "Finishing transcription...";
+
+        } catch (_) {}
+
         return;
     }
 
     const current = new Recognition();
+
     recognition = current;
 
-    current.lang = "en-GB";
-    current.continuous = false;
-    current.interimResults = true;
-    current.maxAlternatives = 1;
+    // Indian English for student voice input.
 
-    let finalText = "";
+    current.lang = "en-IN";
+    current.continuous = true;
+    current.interimResults = true;
+    current.maxAlternatives = 3;
+
+    // Preserve text from previous recordings.
+
+    const existingText = ui.input.value.trim();
+
+    let latestText = existingText;
 
     current.onstart = () => {
         if (recognition !== current) return;
@@ -435,38 +465,50 @@ function startListening() {
         listening = true;
 
         ui.mic.classList.add("listening");
-        ui.micStatus.textContent = "Listening...";
+
+        ui.micStatus.textContent =
+            "Listening... Tap to stop";
 
         ui.mic.setAttribute(
             "aria-label",
             "Stop microphone"
         );
 
-        setStatus("Listening to you");
+        setStatus(
+            "Listening to you. Take your time."
+        );
     };
 
     current.onresult = (event) => {
         if (recognition !== current) return;
 
+        let finalText = "";
         let interimText = "";
 
+        // Collect the complete recognition result.
+
         for (
-            let i = event.resultIndex;
+            let i = 0;
             i < event.results.length;
             i++
         ) {
             const text =
-                event.results[i][0].transcript;
+                event.results[i][0].transcript.trim();
 
             if (event.results[i].isFinal) {
                 finalText += text + " ";
             } else {
-                interimText += text;
+                interimText += text + " ";
             }
         }
 
-        ui.input.value =
-            (finalText + interimText).trim();
+        latestText = [
+            existingText,
+            finalText.trim(),
+            interimText.trim()
+        ].filter(Boolean).join(" ");
+
+        ui.input.value = latestText;
     };
 
     current.onerror = (event) => {
@@ -474,24 +516,64 @@ function startListening() {
 
         stopListening();
 
-        setStatus(
-            "Microphone issue: " + event.error +
-            ". You can type instead.",
-            "#b28b46"
-        );
+        // Preserve captured speech if an error occurs.
+
+        ui.input.value = latestText;
+
+        if (event.error === "no-speech") {
+            setStatus(
+                "No speech detected. Tap to continue.",
+                "#b28b46"
+            );
+
+        } else if (event.error === "not-allowed") {
+            setStatus(
+                "Please allow microphone access in Chrome.",
+                "#a44747"
+            );
+
+        } else if (event.error === "network") {
+            setStatus(
+                "Speech recognition network issue. Try again.",
+                "#b28b46"
+            );
+
+        } else {
+            setStatus(
+                "Microphone issue: " +
+                event.error +
+                ". Tap to continue or edit your message.",
+                "#b28b46"
+            );
+        }
+
+        if (latestText) {
+            ui.micStatus.textContent =
+                "Tap to continue speaking";
+        }
     };
 
     current.onend = () => {
         if (recognition !== current) return;
 
-        const message = finalText.trim();
-
         stopListening();
 
-        if (message && active && !busy) {
-            sendMessage(message);
+        // Keep the transcript instead of sending it.
+
+        ui.input.value = latestText;
+
+        if (active && latestText.trim()) {
+            setStatus(
+                "Review your message and press Send."
+            );
+
+            ui.micStatus.textContent =
+                "Tap to continue speaking";
+
         } else if (active) {
-            setStatus("Your turn to speak");
+            setStatus(
+                "No speech detected. Tap to try again."
+            );
         }
     };
 
@@ -502,7 +584,7 @@ function startListening() {
         stopListening();
 
         setStatus(
-            "Unable to start microphone.",
+            "Unable to start microphone. Please try again.",
             "#a44747"
         );
     }
@@ -512,6 +594,7 @@ function startListening() {
 
 function renderFeedback(feedback) {
     const container = ui.feedbackContent;
+
     container.replaceChildren();
 
     const sections = {
@@ -528,9 +611,9 @@ function renderFeedback(feedback) {
 
     for (let line of lines) {
         line = line
-    .replace(/\*\*/g, "")
-    .trim()
-    .replace(/^\d+[.)]\s*/, "");
+            .replace(/\*\*/g, "")
+            .trim()
+            .replace(/^\d+[.)]\s*/, "");
 
         if (!line) continue;
 
@@ -545,7 +628,9 @@ function renderFeedback(feedback) {
             );
 
             if (heading[2]) {
-                sections[currentSection].push(heading[2]);
+                sections[currentSection].push(
+                    heading[2]
+                );
             }
 
             continue;
@@ -553,6 +638,7 @@ function renderFeedback(feedback) {
 
         if (currentSection) {
             sections[currentSection].push(line);
+
         } else {
             otherLines.push(line);
         }
@@ -567,6 +653,7 @@ function renderFeedback(feedback) {
     }
 
     const grid = document.createElement("div");
+
     grid.className = "feedback-grid";
 
     const icons = {
@@ -576,10 +663,13 @@ function renderFeedback(feedback) {
         "Future Practice": "04"
     };
 
-    for (const [name, content] of Object.entries(sections)) {
+    for (
+        const [name, content] of Object.entries(sections)
+    ) {
         if (!content.length) continue;
 
         const card = document.createElement("article");
+
         card.className = "feedback-card";
 
         if (name === "Future Practice") {
@@ -587,25 +677,34 @@ function renderFeedback(feedback) {
         }
 
         const icon = document.createElement("div");
+
         icon.className = "feedback-icon";
         icon.textContent = icons[name];
 
         const title = document.createElement("h3");
+
         title.textContent = name;
 
         card.append(icon, title);
 
         for (const line of content) {
-            const paragraph = document.createElement("p");
-            const clean = line.replace(/^[-*]\s*/, "");
+            const paragraph =
+                document.createElement("p");
+
+            const clean =
+                line.replace(/^[-*]\s*/, "");
 
             if (/^Strength:/i.test(clean)) {
-                paragraph.className = "feedback-strength";
+                paragraph.className =
+                    "feedback-strength";
+
             } else if (/^Improvement:/i.test(clean)) {
-                paragraph.className = "feedback-improvement";
+                paragraph.className =
+                    "feedback-improvement";
             }
 
             paragraph.textContent = clean;
+
             card.appendChild(paragraph);
         }
 
@@ -613,9 +712,15 @@ function renderFeedback(feedback) {
     }
 
     if (otherLines.length) {
-        const introduction = document.createElement("p");
-        introduction.className = "feedback-introduction";
-        introduction.textContent = otherLines.join(" ");
+        const introduction =
+            document.createElement("p");
+
+        introduction.className =
+            "feedback-introduction";
+
+        introduction.textContent =
+            otherLines.join(" ");
+
         container.appendChild(introduction);
     }
 
@@ -633,9 +738,11 @@ async function endSession() {
     stopTimer();
 
     setStatus("Preparing session feedback...");
+
     updateControls();
 
     ui.feedback.hidden = false;
+
     ui.feedbackContent.textContent =
         "Preparing your feedback...";
 
@@ -670,6 +777,7 @@ async function endSession() {
 
         } else {
             ui.resident.textContent = "Completed";
+
             setStatus("Session completed");
         }
 
@@ -695,10 +803,14 @@ async function endSession() {
 
 // EVENT LISTENERS
 
-ui.start.addEventListener("click", startSession);
+ui.start.addEventListener(
+    "click",
+    startSession
+);
 
 ui.restart.addEventListener("click", () => {
     startSession();
+
     window.scrollTo({
         top: 0,
         behavior: "smooth"
@@ -707,6 +819,7 @@ ui.restart.addEventListener("click", () => {
 
 ui.form.addEventListener("submit", (event) => {
     event.preventDefault();
+
     sendMessage(ui.input.value);
 });
 
@@ -728,6 +841,7 @@ ui.sound.addEventListener("click", () => {
 
     if (!voiceEnabled) {
         stopSpeaking();
+
         if (active && !busy) {
             setStatus("Your turn to speak");
         }
@@ -735,14 +849,22 @@ ui.sound.addEventListener("click", () => {
 });
 
 ui.pause.addEventListener("click", () => {
-    sendMessage("I want to stop the simulation.");
+    sendMessage(
+        "I want to stop the simulation."
+    );
 });
 
-ui.end.addEventListener("click", endSession);
+ui.end.addEventListener(
+    "click",
+    endSession
+);
 
 window.addEventListener("beforeunload", () => {
     stopListening();
-    if (synthesis) synthesis.cancel();
+
+    if (synthesis) {
+        synthesis.cancel();
+    }
 });
 
 if (!Recognition) {
@@ -752,7 +874,9 @@ if (!Recognition) {
 
 if (!synthesis) {
     ui.sound.disabled = true;
-    ui.sound.textContent = "Voice unavailable";
+
+    ui.sound.textContent =
+        "Voice unavailable";
 }
 
 updateControls();
