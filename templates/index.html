@@ -1,0 +1,278 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <link rel="icon" type="image/svg+xml"
+      href="{{ url_for('static', filename='favicon.svg') }}?v=2">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#f5f6f2">
+
+    <title>CareTalk | Clinical Communication Simulator</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+
+<header class="topbar">
+    <div class="brand">
+        <div class="brand-icon">C+</div>
+        <div>
+            <h1>CareTalk<span>.</span></h1>
+            <p>Clinical Communication Simulator</p>
+        </div>
+    </div>
+
+    <div class="header-right">
+        <span class="online-dot"></span>
+        <span>Training environment</span>
+    </div>
+</header>
+
+<main class="workspace">
+
+    <section class="page-heading">
+        <div class="eyebrow">SIMULATION 01 / PERSONAL CARE</div>
+        <h2>Every conversation matters.</h2>
+        <p>Practise compassionate, person-centred communication
+           in a safe simulated environment.</p>
+    </section>
+
+    <div class="simulation-grid">
+
+        <aside class="resident-panel">
+
+            <div class="panel-label">YOUR RESIDENT</div>
+
+            <div class="resident-portrait" id="residentPortrait">
+                <img src="{{ url_for('static', filename='images/margaret.png') }}"
+     alt="Margaret, a fictional simulated resident"
+     class="margaret-image">
+                <div class="resident-indicator" id="residentIndicator">
+                    Ready
+                </div>
+            </div>
+
+            <div class="resident-details">
+                <h2>Margaret</h2>
+                <p>82 years old · Simulated resident</p>
+            </div>
+
+            <div class="resident-tags">
+                <span>Mild memory loss</span>
+                <span>Personal care</span>
+            </div>
+
+            <div class="scenario">
+                <h3>Today's scenario</h3>
+                <p>Margaret is reluctant to have a shower.
+                   She is concerned about slipping, privacy
+                   and losing her independence.</p>
+            </div>
+
+            <div class="learning-objectives">
+                <h3>Learning objectives</h3>
+
+                <div class="objective">
+                    <span>01</span> Communicate with empathy
+                </div>
+
+                <div class="objective">
+                    <span>02</span> Respect informed consent
+                </div>
+
+                <div class="objective">
+                    <span>03</span> Preserve resident dignity
+                </div>
+            </div>
+
+        </aside>
+
+        <section class="conversation-panel">
+
+            <div class="conversation-header">
+                <div>
+                    <div class="panel-label">LIVE SIMULATION</div>
+                    <h2>Conversation</h2>
+                </div>
+
+                <div class="session-timer">
+                    <span>SESSION TIME</span>
+                    <strong id="timer">00:00</strong>
+                </div>
+            </div>
+
+            <div class="conversation-status">
+                <span class="status-dot" id="statusDot"></span>
+                <span id="sessionStatus" role="status">
+                    Ready to begin
+                </span>
+            </div>
+
+            <div class="transcript"
+                 id="transcript"
+                 role="log"
+                 aria-live="polite">
+
+                <div class="welcome-state" id="welcomeState">
+                    <div class="welcome-icon">✳</div>
+                    <h3>Meet Margaret</h3>
+                    <p>Start your session to begin a conversation.
+                       Speak naturally, listen carefully and
+                       remember that Margaret has a choice.</p>
+
+                    <button id="startBtn" class="primary-button">
+                        Begin simulation
+                    </button>
+                </div>
+
+            </div>
+
+            <div class="typing-indicator"
+                 id="typingIndicator" hidden>
+                Margaret is responding...
+            </div>
+
+            <div class="voice-controls">
+
+                <button id="micBtn"
+                        class="microphone-button"
+                        aria-label="Start microphone"
+                        disabled>
+
+                    <svg width="27" height="27"
+                         viewBox="0 0 24 24"
+                         fill="none"
+                         stroke="currentColor"
+                         stroke-width="1.8">
+
+                        <rect x="9" y="2"
+                              width="6" height="12"
+                              rx="3"></rect>
+
+                        <path d="M5 10v2a7 7 0 0 0 14 0v-2"></path>
+                        <path d="M12 19v3M8 22h8"></path>
+
+                    </svg>
+                </button>
+
+                <div>
+                    <strong id="micStatus">Tap to speak</strong>
+                    <div class="voice-wave" aria-hidden="true">
+    <span></span>
+    <span></span>
+    <span></span>
+    <span></span>
+    <span></span>
+    <span></span>
+    <span></span>
+</div>
+                    <p>Use your microphone or type below</p>
+                </div>
+
+                <button id="soundBtn"
+                        class="secondary-button"
+                        aria-pressed="true">
+                    Voice on
+                </button>
+
+            </div>
+
+            <form id="messageForm" class="message-form">
+
+                <input id="messageInput"
+                       type="text"
+                       maxlength="1000"
+                       autocomplete="off"
+                       aria-label="Your message to Margaret"
+                       placeholder="Speak to Margaret..."
+                       disabled>
+
+                <button id="sendBtn"
+                        type="submit"
+                        disabled>
+                    Send
+                </button>
+
+            </form>
+
+            <div class="session-actions">
+
+                <button id="pauseBtn"
+                        class="secondary-button"
+                        disabled>
+                    Pause for support
+                </button>
+
+                <button id="endBtn"
+                        class="end-button"
+                        disabled>
+                    End session
+                </button>
+
+            </div>
+
+        </section>
+
+    </div>
+
+    <section id="safetyPanel"
+             class="safety-panel"
+             role="alert"
+             hidden>
+
+        <div class="panel-label">TRAINER SUPPORT</div>
+
+        <h2>Your wellbeing comes first.</h2>
+
+        <p id="safetyMessage">
+            The simulation has been paused.
+            Please speak with your trainer or supervisor.
+            You do not need to continue this exercise.
+        </p>
+
+    </section>
+
+    <section id="feedbackPanel"
+             class="feedback-panel"
+             hidden>
+
+        <div class="panel-label">REFLECTIVE LEARNING</div>
+
+        <h2>Session feedback</h2>
+
+        <p>Reflect on your communication,
+           consent and dignity practices.</p>
+
+        <div id="feedbackContent"></div>
+
+        <div id="usageContent"
+             class="usage-content"></div>
+
+        <button id="restartBtn"
+                class="primary-button">
+            Start a new session
+        </button>
+
+    </section>
+
+    <footer class="footer">
+        <span>CareTalk · AI-assisted training prototype</span>
+        <span>Fictional scenario · Educational use only</span>
+    </footer>
+
+    <div class="privacy-note">
+        Do not enter real resident, patient or student
+        personal information. Conversation messages are
+        processed by an external AI service.
+        This simulation does not replace professional training.
+    </div>
+
+</main>
+
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+
+</body>
+</html>
